@@ -67,7 +67,7 @@ type LabelFn = (key: string, fallback: string) => string;
 
 function Letterhead({ L }: { L: LabelFn }) {
   return (
-    <div className="w-full aspect-[3.6/1] sm:aspect-[3.9/1] overflow-hidden bg-white">
+    <div className="w-full aspect-[3.8/1] sm:aspect-[4.1/1] overflow-hidden bg-white">
       <img
         src="/prescription/pad-template.jpeg"
         alt="Tathastu Jyotishalaya letterhead"
@@ -78,7 +78,7 @@ function Letterhead({ L }: { L: LabelFn }) {
 }
 function Footer({ L }: { L: LabelFn }) {
   return (
-    <div className="w-full aspect-[4.8/1] sm:aspect-[5.2/1] overflow-hidden bg-white">
+    <div className="w-full aspect-[4.6/1] sm:aspect-[4.9/1] overflow-hidden bg-white">
       <img
         src="/prescription/pad-template.jpeg"
         alt="Tathastu Jyotishalaya contact and services footer"
@@ -415,11 +415,15 @@ export function PrescriptionPad() {
       // click on the same visit should NOT create a new duplicate entry
       const url = savedId ? `/api/prescriptions?id=${encodeURIComponent(savedId)}` : "/api/prescriptions";
       const r = await fetch(url, { method: savedId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body });
-      const j = await r.json();
-      if (j.ok) { setSavedId(j.id); fetchToday(); return j.id as string; }
-      alert([j.error || "सेव नहीं हुआ।", j.detail ? `
-विवरण: ${j.detail}` : ""].join("")); return null;
-    } catch { alert("सेव नहीं हुआ — दोबारा प्रयास करें।"); return null; }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok && j.id) { setSavedId(j.id); fetchToday(); return j.id as string; }
+      const message = j.error || (r.status === 401 ? "Login session expire ho gaya. Dobara login karein." : `Save failed (HTTP ${r.status})`);
+      alert(j.detail ? `${message}\n\nDetails: ${j.detail}` : message);
+      return null;
+    } catch (err) {
+      alert(`सेव नहीं हुआ — ${err instanceof Error ? err.message : "Network error"}`);
+      return null;
+    }
     finally { setSaving(false); }
   };
   const save = () => { doSave(); };
@@ -695,7 +699,7 @@ export function PrescriptionPad() {
               <p className="mb-1.5 font-serif text-base font-bold text-[#a01414]">{L("heading_kundali", "लग्न कुण्डली")} (D1)</p>
               <div
                 onClick={() => chart && setZoom(true)}
-                className={`relative grid aspect-square min-h-[280px] w-full place-items-center overflow-hidden rounded-xl border-[3px] border-[#8f2525] bg-[#fffdf8] p-2 shadow-sm sm:min-h-0 ${chart ? "cursor-zoom-in" : ""}`}
+                className={`grid aspect-square w-full place-items-center rounded-xl border-2 border-[#a01414]/70 bg-[#fffdf8] p-2 ${chart ? "cursor-zoom-in" : ""}`}
               >
                 {kundaliState === "loading"
                   ? <span className="text-sm text-ink/50">बन रही है…</span>
@@ -711,7 +715,7 @@ export function PrescriptionPad() {
               <p className="mb-1.5 font-serif text-base font-bold text-[#1a5276]">गोचर (वर्तमान)</p>
               <div
                 onClick={() => gochar && setGocharZoom(true)}
-                className={`relative grid aspect-square min-h-[280px] w-full place-items-center overflow-hidden rounded-xl border-[3px] border-[#1a5276]/70 bg-[#f0f7ff] p-2 shadow-sm sm:min-h-0 ${gochar ? "cursor-zoom-in" : ""}`}
+                className={`grid aspect-square w-full place-items-center rounded-xl border-2 border-[#1a5276]/60 bg-[#f0f7ff] p-2 ${gochar ? "cursor-zoom-in" : ""}`}
               >
                 {kundaliState === "loading"
                   ? <span className="text-sm text-ink/50">बन रही है…</span>
@@ -1090,9 +1094,9 @@ export function PrescriptionPad() {
       {/* print doc */}
       {view === "rx" && portal && createPortal(
         <div className="hidden print:block">
-          <div className="mx-auto w-[210mm] bg-white text-[#222]">
-            <Letterhead L={L} />
-            <div className="px-4 py-4 pb-[48mm] text-sm sm:px-6">
+          <div className="relative mx-auto min-h-[297mm] w-[210mm] overflow-hidden bg-white text-[#222]">
+            <img src="/prescription/pad-template.jpeg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-fill" />
+            <div className="relative z-10 px-6 pt-[48mm] pb-[42mm] text-sm">
               <div className="grid grid-cols-3 gap-x-4 gap-y-1">
                 <p><b>ग्राहक:</b> {patientName}</p><p><b>मोबाइल:</b> {mobile}</p><p><b>लिंग:</b> {gender}</p>
                 <p><b>जन्म तिथि:</b> {fmtDMY(dob)}</p><p><b>समय:</b> {tob}</p><p><b>स्थान:</b> {place}</p>
@@ -1101,7 +1105,7 @@ export function PrescriptionPad() {
               <div className="mt-3 grid grid-cols-[1.1fr,1fr] gap-4">
                 <div>
                   <p className="font-bold text-[#a01414]">लग्न कुण्डली</p>
-                  <div className="grid aspect-square w-full max-w-[95mm] min-h-[85mm] place-items-center overflow-hidden border-[3px] border-[#8f2525] p-1">{chart ? <img src={chart} alt="कुण्डली" className="h-full w-full object-contain" /> : null}</div>
+                  <div className="grid aspect-square w-full max-w-[95mm] place-items-center border-2 border-[#a01414]/70 p-1">{chart ? <img src={chart} alt="कुण्डली" className="h-full w-full object-contain" /> : null}</div>
                 </div>
                 <div className="space-y-1 text-sm">
                   <p><b>महादशा —</b> {mahadasha}</p><p><b>अन्तर्दशा —</b> {antardasha}</p><p><b>प्र० दशा —</b> {pratyantar}</p><p><b>दोष —</b> {dosha}</p><p><b>योग —</b> {yog}</p>
@@ -1153,7 +1157,6 @@ export function PrescriptionPad() {
               )}
               {notes && <p className="mt-2 text-[12px]"><b>टिप्पणी:</b> {notes}</p>}
             </div>
-            <div className="rx-print-footer"><Footer L={L} /></div>
           </div>
         </div>,
         portal
