@@ -20,6 +20,10 @@ function secret(): string {
   return process.env.ADMIN_SECRET || "";
 }
 
+export function isAuthConfigured(): boolean {
+  return Boolean(username() && password() && secret());
+}
+
 function safeEqual(input: string, expected: string): boolean {
   const a = Buffer.from(input);
   const b = Buffer.from(expected);
