@@ -187,32 +187,43 @@ function fitLines(font: PDFFont, text: string, widthMm: number, maxSize: number,
   return { size, lines };
 }
 
+/* ---- asset cache: the 650 KB font, the letterhead JPEG and the signature are downloaded
+   ONCE per page load (and can be warmed on mount via preloadPdfAssets), so every later
+   Save / Print / Share only does the drawing — no network wait. ---- */
+const assetCache = new Map<string, Promise<Uint8Array | null>>();
+function loadAsset(url: string, noStore = false): Promise<Uint8Array | null> {
+  let p = assetCache.get(url);
+  if (!p) {
+    p = fetch(url, noStore ? { cache: "no-store" } : undefined)
+      .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+      .catch(() => null);
+    assetCache.set(url, p);
+    // never cache a failure — retry next time
+    p.then((v) => { if (!v) assetCache.delete(url); });
+  }
+  return p;
+}
+/** Call once when the pad opens so the first PDF is instant too. */
+export function preloadPdfAssets() {
+  void loadAsset("/fonts/NotoSansDevanagari.ttf");
+  void loadAsset(PAGE.backgroundImagePath);
+}
+
 export async function generatePrescriptionPdf(data: PrescriptionPdfData, mode: PdfMode): Promise<Blob> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
 
   // Devanagari-capable font (Helvetica cannot encode Hindi and would throw).
-  let font: PDFFont;
-  try {
-    const fontBytes = await fetch("/fonts/NotoSansDevanagari.ttf").then((r) => {
-      if (!r.ok) throw new Error("font fetch failed");
-      return r.arrayBuffer();
-    });
-    font = await doc.embedFont(fontBytes, { subset: true });
-  } catch (err) {
-    throw new Error("Devanagari font (/fonts/NotoSansDevanagari.ttf) load nahi ho paya. " + String(err));
-  }
+  const [fontBytes, bgBytes] = await Promise.all([loadAsset("/fonts/NotoSansDevanagari.ttf"), loadAsset(PAGE.backgroundImagePath)]);
+  if (!fontBytes) throw new Error("Devanagari font (/fonts/NotoSansDevanagari.ttf) load nahi ho paya. Internet check karein.");
+  const font: PDFFont = await doc.embedFont(fontBytes, { subset: true });
 
   // ---- letterhead background: embedded ONCE, drawn on EVERY page (Save AND Print) ----
   let bgImg: PDFImage | null = null;
-  try {
-    const bgRes = await fetch(PAGE.backgroundImagePath);
-    if (bgRes.ok) {
-      const bgBytes = new Uint8Array(await bgRes.arrayBuffer());
+  if (bgBytes) {
+    try {
       bgImg = PAGE.backgroundImagePath.toLowerCase().endsWith(".png") ? await doc.embedPng(bgBytes) : await doc.embedJpg(bgBytes);
-    }
-  } catch {
-    /* letterhead missing — continue without it */
+    } catch { /* bad letterhead file — continue without it */ }
   }
   const newPage = (): PDFPage => {
     const pg = doc.addPage([PAGE.widthPt, PAGE.heightPt]); // exact A4, no scaling
@@ -478,9 +489,8 @@ export async function generatePrescriptionPdf(data: PrescriptionPdfData, mode: P
   // ---- permanent astrologer signature (EVERY PDF) — right-aligned after the content ----
   // Auto-loaded from /public each time. `no-store` = a replaced file is picked up next time.
   try {
-    const sigRes = await fetch(SIGNATURE.path, { cache: "no-store" });
-    if (sigRes.ok) {
-      const sigBytes = new Uint8Array(await sigRes.arrayBuffer());
+    const sigBytes = await loadAsset(SIGNATURE.path, true);
+    if (sigBytes) {
       const sig = await doc.embedPng(sigBytes);
       const wPt = mm(SIGNATURE.widthMm);
       const hPt = sig.height * (wPt / sig.width); // proportional height
