@@ -93,8 +93,15 @@ export async function readConsultations(): Promise<Consultation[]> {
     const raw = await fs.readFile(FILE, "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+  } catch (err) {
+    // A missing local JSON file is normal in development; a MongoDB failure is not.
+    if (process.env.MONGODB_URI || process.env.NODE_ENV === "production") {
+      console.error("[prescriptions] read failed:", err);
+      throw err;
+    }
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+    console.error("[prescriptions] local read failed:", err);
+    throw err;
   }
 }
 
@@ -108,6 +115,15 @@ async function writeConsultations(items: Consultation[]): Promise<void> {
 }
 
 export async function addConsultation(c: Consultation): Promise<void> {
+  if (hasMongo()) {
+    // Atomic insert avoids losing a consultation when two staff members save at once.
+    await (await mongoColl()).updateOne(
+      { _id: DOC_ID },
+      { $push: { items: { $each: [c], $position: 0 } } },
+      { upsert: true }
+    );
+    return;
+  }
   const all = await readConsultations();
   await writeConsultations([c, ...all]); // newest first, never overwrite
 }
