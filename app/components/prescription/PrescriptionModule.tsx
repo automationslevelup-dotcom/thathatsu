@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CITIES } from "@/lib/calculators";
 import { PLANETS, MISC_REMEDY_CATEGORY, DEFAULT_PAD_SECTIONS, DEFAULT_PAD_LABELS, resolveLabel, type PadSection, type PadLabel, type Anushthan, type GemGrade, type CaratOption } from "@/lib/cms";
-import { generatePrescriptionPdf, downloadPdf, type PrescriptionPdfData } from "@/lib/prescriptionPad/generatePdf";
+import { generatePrescriptionPdf, preloadPdfAssets, downloadPdf, type PrescriptionPdfData } from "@/lib/prescriptionPad/generatePdf";
 import { toHindi } from "@/lib/prescriptionPad/hindi";
 import { computeFullDasha, divisionalSign, RASHIS, type MahaDasha } from "@/lib/vedic";
 import { KundaliMilan } from "./KundaliMilan";
@@ -156,6 +156,7 @@ export function PrescriptionPad() {
   const [sideOpen, setSideOpen] = useState(false); // mobile: search / records drawer
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => setPortal(document.getElementById("print-portal")), []);
+  useEffect(() => { preloadPdfAssets(); }, []); // warm font + letterhead so PDF is instant
 
   const fetchToday = useCallback(() => {
     fetch("/api/prescriptions?today=1").then((r) => r.json()).then((j) => setToday(j.consultations || [])).catch(() => {});
@@ -537,17 +538,15 @@ export function PrescriptionPad() {
   }, [patientName, dob, tob, place, mahadasha, antardasha, rows, gems, gemPrice, notes]);
 
   const shareWhatsApp = async () => {
+    // save and PDF-build run TOGETHER (was one after the other)
+    const pdfP = generatePrescriptionPdf(buildPdfData(), "digital").then((b) => ({ b }), (e) => ({ e }));
     const savedFor = savedId || (await doSave());
+    const built = await pdfP;
     if (!savedFor) return;
     const digits = mobile.replace(/\D/g, "");
     const to = digits.length === 10 ? "91" + digits : digits;
-    let blob: Blob;
-    try {
-      blob = await generatePrescriptionPdf(buildPdfData(), "digital");
-    } catch (err) {
-      alert(`PDF नहीं बन सकी: ${err instanceof Error ? err.message : String(err)}`);
-      return;
-    }
+    if ("e" in built) { alert(`PDF नहीं बन सकी: ${built.e instanceof Error ? built.e.message : String(built.e)}`); return; }
+    const blob = built.b;
     const fname = pdfFileName();
     const file = new File([blob], fname, { type: "application/pdf" });
     // Mobile: share ONLY the PDF (no text) via the native share sheet.
