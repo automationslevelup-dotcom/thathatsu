@@ -9,6 +9,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setError(""); setBusy(true);
@@ -17,10 +18,11 @@ function LoginForm() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Login failed");
+      // a server crash returns an HTML page — never let that surface as "Unexpected token <"
+      const data = await res.json().catch(() => ({} as { error?: string }));
+      if (!res.ok) throw new Error(data.error || `Login failed (HTTP ${res.status}). Server settings check karein.`);
       const next = params.get("next");
-      window.location.href = next && next.startsWith("/prescription-pad") ? next : "/prescription-pad";
+      window.location.replace(next && next.startsWith("/prescription-pad") ? next : "/prescription-pad");
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to login"); }
     finally { setBusy(false); }
   }
@@ -36,10 +38,13 @@ function LoginForm() {
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block text-sm font-semibold text-slate-700">Username
-            <input required autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#a02d2d] focus:ring-2 focus:ring-[#a02d2d]/10" placeholder="Enter username"/>
+            <input required autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 text-base outline-none focus:border-[#a02d2d] focus:ring-2 focus:ring-[#a02d2d]/10" placeholder="Enter username"/>
           </label>
           <label className="block text-sm font-semibold text-slate-700">Password
-            <input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#a02d2d] focus:ring-2 focus:ring-[#a02d2d]/10" placeholder="Enter password"/>
+            <span className="relative mt-1.5 block">
+              <input required type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="w-full rounded-xl border border-slate-200 px-4 py-3 pr-16 text-base outline-none focus:border-[#a02d2d] focus:ring-2 focus:ring-[#a02d2d]/10" placeholder="Enter password"/>
+              <button type="button" onClick={()=>setShow(v=>!v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#8d2525]">{show ? "Hide" : "Show"}</button>
+            </span>
           </label>
           {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <button disabled={busy} className="w-full rounded-xl bg-[#8d2525] px-4 py-3 font-bold text-white shadow-lg shadow-red-900/15 transition hover:bg-[#701c1c] disabled:opacity-60">{busy ? "Signing in..." : "Sign in securely"}</button>
