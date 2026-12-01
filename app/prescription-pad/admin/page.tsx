@@ -126,15 +126,19 @@ export default function PrescriptionAdminPage() {
     finally { setBusy(false); }
   };
 
+  if (!checked) {
+    return <main className="grid min-h-screen place-items-center bg-[#f4f5f7] text-sm font-medium text-slate-500">Checking secure session…</main>;
+  }
+
   if (!unlocked) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#7f2222] px-5">
+      <main className="grid min-h-screen place-items-center bg-[#7f2222] px-4 py-6">
         <form onSubmit={signIn} className="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl">
           <h1 className="text-center font-serif text-xl font-bold text-ink">Prescription Pad — Admin</h1>
           <label className="mt-6 block text-sm font-semibold text-ink/70">Username</label>
-          <input autoFocus value={user} onChange={(e) => setUser(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
+          <input required autoComplete="username" autoFocus value={user} onChange={(e) => setUser(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
           <label className="mt-4 block text-sm font-semibold text-ink/70">Password</label>
-          <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
+          <input required autoComplete="current-password" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
           {error && <p className="mt-3 text-sm font-medium text-rose-600">{error}</p>}
           <button type="submit" disabled={busy} className="mt-6 w-full rounded-xl bg-[#7f2222] py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Signing in…" : "Sign In"}</button>
           {checked && <a href="/prescription-pad" className="mt-4 block text-center text-xs text-ink/50 hover:text-ink">← Back to Pad</a>}
