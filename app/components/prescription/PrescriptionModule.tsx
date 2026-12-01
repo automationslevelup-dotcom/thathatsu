@@ -65,25 +65,25 @@ function parseDMY(str: string): string {
    Every line is admin-editable via the padLabels collection (resolver `L`). */
 type LabelFn = (key: string, fallback: string) => string;
 
+/* The letterhead artwork is 1448×2048. Header = its top 345px (logo, web/e-mail, title —
+   no blank space below), footer = its bottom 322px (CONSULTANT services, QR, call strip).
+   Both are cropped with exact aspect ratios, so the complete header and the complete
+   footer + services + QR are always visible, on phones and desktops alike. */
 function Letterhead({ L }: { L: LabelFn }) {
+  void L;
   return (
-    <div className="w-full aspect-[3.8/1] sm:aspect-[4.1/1] overflow-hidden bg-white">
-      <img
-        src="/prescription/pad-template.jpeg"
-        alt="Tathastu Jyotishalaya letterhead"
-        className="block h-full w-full object-cover object-top"
-      />
+    <div className="mx-auto w-full max-w-[1120px] overflow-hidden bg-white" style={{ aspectRatio: "1448 / 345" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/prescription/pad-template.jpeg" alt="तथास्तु ज्योतिषालय letterhead" className="block h-full w-full object-cover object-top" />
     </div>
   );
 }
 function Footer({ L }: { L: LabelFn }) {
+  void L;
   return (
-    <div className="w-full aspect-[4.6/1] sm:aspect-[4.9/1] overflow-hidden bg-white">
-      <img
-        src="/prescription/pad-template.jpeg"
-        alt="Tathastu Jyotishalaya contact and services footer"
-        className="block h-full w-full object-cover object-bottom"
-      />
+    <div className="mx-auto w-full max-w-[1120px] overflow-hidden bg-white" style={{ aspectRatio: "1448 / 322" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/prescription/pad-template.jpeg" alt="तथास्तु ज्योतिषालय services, contact and QR code" className="block h-full w-full object-cover object-bottom" />
     </div>
   );
 }
@@ -153,6 +153,7 @@ export function PrescriptionPad() {
   const [recDate, setRecDate] = useState("");
   const [dateRecs, setDateRecs] = useState<Consultation[] | null>(null);
 
+  const [sideOpen, setSideOpen] = useState(false); // mobile: search / records drawer
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => setPortal(document.getElementById("print-portal")), []);
 
@@ -403,7 +404,7 @@ export function PrescriptionPad() {
     // by setDob/setTob/setPlace above) can't overwrite what was saved.
     manualDasha.current = { mahadasha: true, antardasha: true, pratyantar: true, dosha: true, yog: true };
     setKundali(c.kundali); setRows(c.rows?.length ? c.rows : [emptyRow()]); setGems(c.gemstones?.length ? c.gemstones : [blankGem()]); setAnushthanRows(Array.isArray(c.anushthan) ? c.anushthan : []); setNotes(c.notes);
-    setSavedId(c.id); setChart(null); setGochar(null); setGocharPlanets(null); setKundaliState("idle"); setResults(null); setFullDasha(null); setSelectedDiv("D1"); setD9Planets(null);
+    setSavedId(c.id); setSideOpen(false); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); setChart(null); setGochar(null); setGocharPlanets(null); setKundaliState("idle"); setResults(null); setFullDasha(null); setSelectedDiv("D1"); setD9Planets(null);
   };
 
   const doSave = async (): Promise<string | null> => {
@@ -454,6 +455,14 @@ export function PrescriptionPad() {
         plabel_place: L("plabel_place", "स्थान"),
         plabel_date: L("plabel_date", "दिनांक"),
         plabel_astrologer: L("plabel_astrologer", "ज्योतिषी"),
+        label_mahadasha: L("label_mahadasha", "महादशा"),
+        label_antardasha: L("label_antardasha", "अन्तर्दशा"),
+        label_pratyantar: L("label_pratyantar", "प्र० दशा"),
+        label_dosha: L("label_dosha", "दोष"),
+        label_yog: L("label_yog", "योग"),
+        heading_kundali: L("heading_kundali", "लग्न कुण्डली"),
+        heading_remedies: L("heading_remedies", "ग्रह उपाय"),
+        heading_gemstones: L("heading_gemstones", "रत्न"),
       },
       notes,
     };
@@ -572,9 +581,9 @@ export function PrescriptionPad() {
     } catch { /* ignore geocode failure — server will fall back to Lucknow */ }
   };
 
-  const inp = "w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-[#8a2020] focus:ring-2 focus:ring-[#8a2020]/15";
+  const inp = "w-full rounded-lg border border-ink/20 bg-white px-3 py-2.5 text-base outline-none sm:py-2 sm:text-sm transition-colors focus:border-[#8a2020] focus:ring-2 focus:ring-[#8a2020]/15";
   const lbl = "mb-1 block text-xs font-semibold text-ink/60";
-  const btn = "rounded-lg px-4 py-2 text-sm font-bold shadow-sm transition-transform hover:-translate-y-0.5";
+  const btn = "w-full rounded-lg px-3 py-3 text-sm font-bold shadow-sm transition-transform active:scale-[.98] sm:w-auto sm:px-4 sm:py-2 sm:hover:-translate-y-0.5";
   const HistRow = (c: Consultation) => (
     <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-xs">
       <span className="min-w-0"><b className="block truncate">{c.patientName}</b><span className="text-ink/50">{c.mobile} · {new Date(c.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span>
@@ -583,14 +592,14 @@ export function PrescriptionPad() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f4eee3] print:bg-white">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#f4eee3] print:bg-white">
       <style>{`@media print { .rx-noprint { display:none !important; } .rx-print-footer { position:fixed; bottom:0; left:0; right:0; } }`}</style>
 
       {/* ===== PAGE HEADER (top) ===== */}
-      <header className="rx-noprint shadow-md"><Letterhead L={L} /></header>
+      <header className="rx-noprint bg-white shadow-md"><Letterhead L={L} /></header>
 
       {/* ===== MENU: Prescription / Kundali Milan / Birth Kundali ===== */}
-      <nav className="rx-noprint mx-auto flex w-full max-w-[1120px] flex-wrap gap-2 px-3 pt-4">
+      <nav className="rx-noprint mx-auto flex w-full max-w-[1120px] gap-2 overflow-x-auto px-3 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           ["rx", "📝 प्रिस्क्रिप्शन"],
           ["milan", "💞 कुंडली मिलान"],
@@ -599,7 +608,7 @@ export function PrescriptionPad() {
           <button
             key={key}
             onClick={() => setView(key)}
-            className={`rounded-lg px-4 py-2 text-sm font-bold shadow-sm transition-colors ${view === key ? "bg-[#8a2020] text-white" : "border border-ink/20 bg-white text-ink/70 hover:border-[#8a2020]/50 hover:text-[#8a2020]"}`}
+            className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold shadow-sm transition-colors ${view === key ? "bg-[#8a2020] text-white" : "border border-ink/20 bg-white text-ink/70 hover:border-[#8a2020]/50 hover:text-[#8a2020]"}`}
           >{label}</button>
         ))}
       </nav>
@@ -609,20 +618,24 @@ export function PrescriptionPad() {
 
       {view === "rx" && (<>
       {/* ===== controls ===== */}
-      <div className="rx-noprint mx-auto flex max-w-[1120px] flex-wrap items-center gap-2 px-3 pt-4">
+      <div className="rx-noprint mx-auto grid w-full max-w-[1120px] grid-cols-2 gap-2 px-3 pt-4 sm:flex sm:flex-wrap sm:items-center">
         <button onClick={downloadDigitalPdf} disabled={pdfBusy !== null} className={`${btn} bg-[#6d1414] text-white disabled:opacity-60`}>{pdfBusy === "digital" ? "बन रहा है…" : "📄 PDF सेव करें"}</button>
-        <button onClick={openPrintPdf} disabled={pdfBusy !== null} className={`${btn} bg-[#3a3a3a] text-white disabled:opacity-60`}>{pdfBusy === "print" ? "बन रहा है…" : "🖨️ प्रिंट (पैड पर)"}</button>
+        <button onClick={openPrintPdf} disabled={pdfBusy !== null} className={`${btn} bg-[#3a3a3a] text-white disabled:opacity-60`}>{pdfBusy === "print" ? "बन रहा है…" : "🖨️ प्रिंट"}</button>
         <button onClick={shareWhatsApp} className={`${btn} bg-emerald-600 text-white`}>💬 WhatsApp</button>
         <button onClick={shareEmail} className={`${btn} bg-sky-700 text-white`}>📧 ईमेल</button>
         <button onClick={save} disabled={saving} className={`${btn} bg-amber-600 text-white disabled:opacity-60`}>{saving ? "सेव हो रहा…" : "💾 सेव करें"}</button>
         <button onClick={resetAll} className={`${btn} border border-ink/25 bg-white text-ink`}>＋ नया</button>
-        {savedId && <span className="text-sm font-semibold text-emerald-700">✅ सेव हो गया</span>}
+        {savedId && <span className="col-span-2 text-center text-sm font-semibold text-emerald-700 sm:col-span-1 sm:text-left">✅ सेव हो गया</span>}
       </div>
 
       {/* ===== body: sidebar + pad ===== */}
       <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4 px-3 py-4 lg:flex-row">
+        {/* mobile: one tap opens search / today / old records */}
+        <button type="button" onClick={() => setSideOpen((v) => !v)} className="rx-noprint w-full rounded-xl border border-[#8a2020]/30 bg-white px-4 py-3 text-sm font-bold text-[#8a2020] shadow-sm lg:hidden">
+          {sideOpen ? "✕ बंद करें" : `🔎 खोजें · आज के परामर्श (${today.length}) · पुराने रिकॉर्ड`}
+        </button>
         {/* sidebar */}
-        <aside className="rx-noprint w-full shrink-0 space-y-4 lg:w-64">
+        <aside className={`rx-noprint w-full shrink-0 space-y-4 lg:block lg:w-64 ${sideOpen ? "block" : "hidden"}`}>
           <div className="rounded-xl border border-ink/10 bg-white p-3 shadow-sm">
             <p className="mb-2 text-sm font-bold text-[#8a2020]">🔎 नाम या मोबाइल से खोजें</p>
             <div className="flex gap-2">
@@ -668,9 +681,9 @@ export function PrescriptionPad() {
         </aside>
 
         {/* pad */}
-        <div className="min-w-0 flex-1 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
+        <div className="min-w-0 flex-1 rounded-2xl border border-ink/10 bg-white p-3 shadow-sm sm:p-6">
           {/* client + auto */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 sm:grid-cols-3">
             <div><label className={lbl}>ग्राहक का नाम</label><input className={inp} value={patientName} onChange={(e) => setPatientName(e.target.value)} /></div>
             <div><label className={lbl}>मोबाइल नंबर <span className="font-normal text-ink/40">(वैकल्पिक)</span></label><input className={inp} value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>
             <div><label className={lbl}>लिंग</label><select className={inp} value={gender} onChange={(e) => setGender(e.target.value)}><option value="">—</option><option>पुरुष</option><option>स्त्री</option><option>अन्य</option></select></div>
@@ -930,8 +943,8 @@ export function PrescriptionPad() {
                         {remediesFor(row.planet).length === 0 && <p className="text-xs text-ink/45">इस श्रेणी के उपाय एडमिन में जोड़ें।</p>}
                         {remediesFor(row.planet).map((r) => (
                           <div key={r.id} className="flex flex-wrap items-center gap-1.5 text-sm">
-                            <label className="flex items-start gap-2">
-                              <input type="checkbox" className="mt-1" checked={row.remedies.includes(r.title)} onChange={() => toggleRemedy(i, r.title)} />
+                            <label className="flex min-h-[32px] items-start gap-2">
+                              <input type="checkbox" className="mt-1 h-4 w-4" checked={row.remedies.includes(r.title)} onChange={() => toggleRemedy(i, r.title)} />
                               <span>{r.title}</span>
                             </label>
                             {row.remedies.includes(r.title) && countOptions.length > 0 && (
@@ -1070,7 +1083,7 @@ export function PrescriptionPad() {
       {/* zoom modal */}
       {zoom && chart && (
         <div className="rx-noprint fixed inset-0 z-[120] grid place-items-center bg-black/70 p-4" onClick={() => setZoom(false)}>
-          <div className="relative w-full max-w-[620px] rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="relative max-h-[92vh] w-full max-w-[620px] overflow-y-auto rounded-2xl bg-white p-3 sm:p-4" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setZoom(false)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/10 text-ink">✕</button>
             <p className="mb-2 text-center font-serif text-2xl font-bold text-[#a01414]">{L("heading_kundali", "लग्न कुण्डली")}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1082,7 +1095,7 @@ export function PrescriptionPad() {
       {/* gochar zoom modal */}
       {gocharZoom && gochar && (
         <div className="rx-noprint fixed inset-0 z-[120] grid place-items-center bg-black/70 p-4" onClick={() => setGocharZoom(false)}>
-          <div className="relative w-full max-w-[620px] rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="relative max-h-[92vh] w-full max-w-[620px] overflow-y-auto rounded-2xl bg-white p-3 sm:p-4" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setGocharZoom(false)} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/10 text-ink">✕</button>
             <p className="mb-2 text-center font-serif text-2xl font-bold text-[#1a5276]">गोचर कुण्डली (वर्तमान)</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
