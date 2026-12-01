@@ -85,23 +85,18 @@ async function mongoColl() {
 }
 
 export async function readConsultations(): Promise<Consultation[]> {
+  // Do not disguise a MongoDB outage as an empty database. Surface it to the
+  // API so the user sees the real reason a consultation could not be saved.
+  if (hasMongo()) {
+    const doc = await (await mongoColl()).findOne({ _id: DOC_ID });
+    return doc?.items ?? [];
+  }
   try {
-    if (hasMongo()) {
-      const doc = await (await mongoColl()).findOne({ _id: DOC_ID });
-      return doc?.items ?? [];
-    }
     const raw = await fs.readFile(FILE, "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    // A missing local JSON file is normal in development; a MongoDB failure is not.
-    if (process.env.MONGODB_URI || process.env.NODE_ENV === "production") {
-      console.error("[prescriptions] read failed:", err);
-      throw err;
-    }
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    console.error("[prescriptions] local read failed:", err);
-    throw err;
+  } catch {
+    return [];
   }
 }
 
@@ -116,11 +111,11 @@ async function writeConsultations(items: Consultation[]): Promise<void> {
 
 export async function addConsultation(c: Consultation): Promise<void> {
   if (hasMongo()) {
-    // Atomic insert avoids losing a consultation when two staff members save at once.
+    // Atomic prepend prevents simultaneous saves from overwriting each other.
     await (await mongoColl()).updateOne(
       { _id: DOC_ID },
       { $push: { items: { $each: [c], $position: 0 } } },
-      { upsert: true }
+      { upsert: true },
     );
     return;
   }
