@@ -75,13 +75,13 @@ const blankSection = (): PadSection => ({ id: newId("sec"), title: "", enabled: 
 const blankLabel = (): PadLabel => ({ id: newId("lbl"), key: "", title: "", enabled: true });
 
 type TabKey = "remedies" | "anushthan" | "gemstones" | "misc" | "layout" | "labels";
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "remedies", label: "Remedies" },
-  { key: "anushthan", label: "Anushthan" },
-  { key: "gemstones", label: "Gemstones & Upratna" },
-  { key: "misc", label: "Remedy Counts" },
-  { key: "layout", label: "Print Layout" },
-  { key: "labels", label: "Text/Labels" },
+const TABS: { key: TabKey; label: string; icon: string; help: string }[] = [
+  { key: "remedies", label: "Remedies", icon: "🪔", help: "ग्रह-वार उपाय जोड़ें, बदलें या हटाएं। यहाँ जो उपाय चालू (ON) हैं वही पैड पर चुनने को मिलेंगे।" },
+  { key: "anushthan", label: "Anushthan", icon: "🕉️", help: "अनुष्ठान की सूची — नाम, उद्देश्य और दक्षिणा। पैड पर खोजकर जोड़े जाते हैं (PDF में ऊपर के 3 आते हैं)।" },
+  { key: "gemstones", label: "Gemstones", icon: "💎", help: "रत्न / उपरत्न, उनके रेट, कैरेट और ग्रेड। रेट यहाँ बदलने पर नई प्रिस्क्रिप्शन में ही असर होगा, पुरानी सेव में नहीं।" },
+  { key: "misc", label: "Counts", icon: "🔢", help: "उपाय के साथ चुनी जाने वाली संख्या (जैसे 11, 21, 108)।" },
+  { key: "layout", label: "PDF Sections", icon: "📄", help: "PDF में Anushthan / उपाय / रत्न का क्रम (खींचकर बदलें) और कौन सा सेक्शन दिखे या छुपे।" },
+  { key: "labels", label: "Texts", icon: "✏️", help: "पैड और PDF में दिखने वाले हेडिंग व लेबल का टेक्स्ट बदलें।" },
 ];
 
 export default function PrescriptionAdminPage() {
@@ -91,6 +91,7 @@ export default function PrescriptionAdminPage() {
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPass, setShowPass] = useState(false);
   const [tab, setTab] = useState<TabKey>("remedies");
 
   const remedies = useCollection<PlanetRemedy>("planetRemedies", DEFAULT_PLANET_REMEDIES);
@@ -121,9 +122,14 @@ export default function PrescriptionAdminPage() {
         body: JSON.stringify({ username: user, password: pass }),
       });
       if (res.ok) { setUnlocked(true); setPass(""); }
-      else { const d = await res.json().catch(() => ({})); setError(d.error || "Incorrect username or password"); }
+      else { const d = await res.json().catch(() => ({} as { error?: string })); setError(d.error || `Login failed (HTTP ${res.status})`); }
     } catch { setError("Could not reach the server"); }
     finally { setBusy(false); }
+  };
+
+  const signOut = async () => {
+    try { await fetch("/api/admin/logout", { method: "POST" }); } catch { /* ignore */ }
+    setUnlocked(false); setUser(""); setPass("");
   };
 
   if (!checked) {
@@ -133,15 +139,20 @@ export default function PrescriptionAdminPage() {
   if (!unlocked) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#7f2222] px-4 py-6">
-        <form onSubmit={signIn} className="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl">
-          <h1 className="text-center font-serif text-xl font-bold text-ink">Prescription Pad — Admin</h1>
-          <label className="mt-6 block text-sm font-semibold text-ink/70">Username</label>
-          <input required autoComplete="username" autoFocus value={user} onChange={(e) => setUser(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
+        <form onSubmit={signIn} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl sm:p-7">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#7f2222] text-2xl text-white">✦</div>
+          <h1 className="mt-3 text-center font-serif text-xl font-bold text-ink">Prescription Pad — Admin</h1>
+          <p className="mt-1 text-center text-xs text-ink/50">Pad ka saara content yahin se badlein</p>
+          <label className="mt-5 block text-sm font-semibold text-ink/70">Username</label>
+          <input required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={user} onChange={(e) => setUser(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-base outline-none focus:border-[#7f2222] focus:ring-2 focus:ring-[#7f2222]/15" />
           <label className="mt-4 block text-sm font-semibold text-ink/70">Password</label>
-          <input required autoComplete="current-password" type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-[#6b3fa0]" />
-          {error && <p className="mt-3 text-sm font-medium text-rose-600">{error}</p>}
-          <button type="submit" disabled={busy} className="mt-6 w-full rounded-xl bg-[#7f2222] py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Signing in…" : "Sign In"}</button>
-          {checked && <a href="/prescription-pad" className="mt-4 block text-center text-xs text-ink/50 hover:text-ink">← Back to Pad</a>}
+          <div className="relative mt-1">
+            <input required autoComplete="current-password" type={showPass ? "text" : "password"} value={pass} onChange={(e) => setPass(e.target.value)} className="w-full rounded-xl border border-ink/15 px-4 py-3 pr-16 text-base outline-none focus:border-[#7f2222] focus:ring-2 focus:ring-[#7f2222]/15" />
+            <button type="button" onClick={() => setShowPass((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#7f2222]">{showPass ? "Hide" : "Show"}</button>
+          </div>
+          {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{error}</p>}
+          <button type="submit" disabled={busy} className="mt-6 w-full rounded-xl bg-[#7f2222] py-3 text-base font-semibold text-white disabled:opacity-60">{busy ? "Signing in…" : "Sign In"}</button>
+          <a href="/prescription-pad" className="mt-4 block text-center text-xs text-ink/50 hover:text-ink">← Back to Pad</a>
         </form>
       </main>
     );
@@ -150,25 +161,32 @@ export default function PrescriptionAdminPage() {
   return (
     <div className="min-h-screen bg-[#f4f5f7]">
       {/* sticky mobile header + scrollable tabs */}
-      <header className="sticky top-0 z-20 border-b border-ink/10 bg-[#7f2222] text-white">
-        <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
-          <span className="min-w-0 truncate font-serif text-base font-bold sm:text-lg">✦ Tathastu Jyotishalaya · Pad Admin</span>
-          <a href="/prescription-pad" className="shrink-0 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold">Open Pad ↗</a>
+      <header className="sticky top-0 z-20 border-b border-ink/10 bg-[#7f2222] text-white shadow-md">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+          <span className="min-w-0 truncate font-serif text-base font-bold sm:text-lg">✦ Pad Admin</span>
+          <div className="flex shrink-0 gap-2">
+            <a href="/prescription-pad" className="rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold">📝 Pad खोलें</a>
+            <button onClick={signOut} className="rounded-lg bg-black/25 px-3 py-2 text-xs font-semibold">Logout</button>
+          </div>
         </div>
-        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav className="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto px-3 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-4">
           {TABS.map((t) => (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${tab === t.key ? "bg-[#2b91d0] text-white" : "bg-white/10 text-white/75"}`}
+              onClick={() => { setTab(t.key); if (typeof window !== "undefined") window.scrollTo({ top: 0 }); }}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${tab === t.key ? "bg-white text-[#7f2222]" : "bg-white/10 text-white/80"}`}
             >
-              {t.label}
+              <span className="mr-1">{t.icon}</span>{t.label}
             </button>
           ))}
         </nav>
       </header>
 
-      <main className="mx-auto max-w-5xl p-3 sm:p-6">
+      <main className="mx-auto max-w-5xl p-3 pb-24 sm:p-6">
+        <p className="mb-4 rounded-xl border border-[#2b91d0]/25 bg-[#2b91d0]/10 px-4 py-3 text-sm leading-relaxed text-ink/75">
+          <b>{TABS.find((t) => t.key === tab)?.icon} {TABS.find((t) => t.key === tab)?.label}:</b> {TABS.find((t) => t.key === tab)?.help}
+          <span className="mt-1 block text-xs text-ink/50">बदलाव सेव करने के बाद पैड पर दिखते हैं।</span>
+        </p>
         {tab === "remedies" && (
           <div className="space-y-4">
             <details className="rounded-xl border border-ink/12 bg-white p-3">
