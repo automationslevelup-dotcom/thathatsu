@@ -610,6 +610,7 @@ export function PrescriptionPad() {
             className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold shadow-sm transition-colors ${view === key ? "bg-[#8a2020] text-white" : "border border-ink/20 bg-white text-ink/70 hover:border-[#8a2020]/50 hover:text-[#8a2020]"}`}
           >{label}</button>
         ))}
+        <a href="/prescription-pad/astro" className="shrink-0 whitespace-nowrap rounded-lg border border-ink/20 bg-white px-4 py-2.5 text-sm font-bold text-ink/70 shadow-sm transition-colors hover:border-[#8a2020]/50 hover:text-[#8a2020]">🔭 Advanced Astro</a>
       </nav>
 
       {view === "milan" && <KundaliMilan onBack={() => setView("rx")} />}
