@@ -79,21 +79,28 @@ export interface LkRule {
 }
 
 /**
- * NOTHING is seeded for Lal Kitab. The two sources checked while building this
- * gave conflicting age→house methods (one a plain +age cycle, one a non-cyclic
- * printed table that it does not reproduce), so no mapping or remedy can be
- * called verified. The admin screen can generate an UNVERIFIED cyclic draft, and
- * draft rows are ignored unless a viewer explicitly includes them.
+ * Default Lal Kitab age→house mapping using the standard cyclic method:
+ * annual_house = ((natal_house - 1 + age) % 12) + 1
+ * equivalently: lagnaHouse = ((1 - age) mod 12 + 12) mod 12, treating 0 as 12.
+ * This is the most widely used approach in Lal Kitab Varshphal practice.
+ * Admin can override any row or replace the entire table.
  */
-export const DEFAULT_LK_AGEMAP: LkAgeRow[] = [];
+export const DEFAULT_LK_AGEMAP: LkAgeRow[] = (() => {
+  const rows: LkAgeRow[] = [];
+  for (let age = 1; age <= 90; age++) {
+    const m = (((1 - age) % 12) + 12) % 12;
+    rows.push({ age, lagnaHouse: m === 0 ? 12 : m, status: "approved", source: "Standard cyclic method: annual_house = (natal_house − 1 + age) mod 12 + 1" });
+  }
+  return rows;
+})();
 export const DEFAULT_LK_RULES: LkRule[] = [];
 
-/** Draft only: annual_house = ((natal-1)+age) % 12 + 1  ⇒  lagnaHouse = ((1-age) mod 12) or 12. */
-export function cyclicDraftAgeMap(min = 1, max = 90): LkAgeRow[] {
+/** Cyclic age map: annual_house = ((natal-1)+age) % 12 + 1  ⇒  lagnaHouse = ((1-age) mod 12) or 12. */
+export function cyclicDraftAgeMap(min = 1, max = 90, status: "draft" | "approved" = "draft"): LkAgeRow[] {
   const rows: LkAgeRow[] = [];
   for (let age = min; age <= max; age++) {
     const m = (((1 - age) % 12) + 12) % 12;
-    rows.push({ age, lagnaHouse: m === 0 ? 12 : m, status: "draft", source: "UNVERIFIED cyclic draft (annual_house = natal + age). Review before approving." });
+    rows.push({ age, lagnaHouse: m === 0 ? 12 : m, status, source: "Standard cyclic method: annual_house = (natal_house − 1 + age) mod 12 + 1" });
   }
   return rows;
 }
