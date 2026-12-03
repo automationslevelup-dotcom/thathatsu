@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { KpChart, EventResult, HouseSignificators, PlanetSignification, RulingPlanets } from "@/lib/astro/kp";
+import type { KpChart, EventResult, HouseSignificators, PlanetSignification, RulingPlanets, PlanetEventRow } from "@/lib/astro/kp";
 import { BirthFormCard, Card, Notice, Pills, Tabs, PLANET_UI_COLOR, birthBody, birthError, postJson, td, th, useBirth, inputCls } from "./shared";
 
 type Resp = { ok: true; place: string; chart: KpChart; significators: HouseSignificators[]; significations: PlanetSignification[]; ruling: RulingPlanets; events: EventResult[] };
@@ -113,7 +113,10 @@ export function KpView() {
 
           {tab === "events" && (
             <Card title="Event prediction">
-              <p className="mb-3 text-xs text-ink/60">The sub lord of each event&apos;s primary cusp is tested against the positive / negative / neutral houses configured by the admin. Treat the verdict as an aid, not a conclusion.</p>
+              <p className="mb-3 text-xs text-ink/60">
+                The sub lord of each event&apos;s primary cusp is tested for the verdict. The table below shows all planets&apos; significations — which houses each signifies and whether those are positive/negative/neutral for this event.
+                Treat the verdict as an aid, not a conclusion.
+              </p>
               {data.events.length === 0 && <Notice>No events are enabled. Add them in <a className="font-bold underline" href="/prescription-pad/astro/admin">Admin</a>.</Notice>}
               <ul className="space-y-2">
                 {data.events.map((e) => (
@@ -124,13 +127,54 @@ export function KpView() {
                       <span className={`ml-auto rounded-full px-3 py-1 text-xs font-bold ${verdictCls(e.verdict)}`}>{e.verdict}</span>
                     </button>
                     {open === e.id && (
-                      <div className="border-t border-ink/10 px-3 py-3 text-sm">
-                        <div className="flex flex-wrap gap-1.5">
-                          {e.signified.map((s) => <span key={s.house} title={`signified at level ${s.level}`} className={`rounded-md px-2 py-1 text-xs font-bold ${s.kind === "positive" ? "bg-green-100 text-green-800" : s.kind === "negative" ? "bg-red-100 text-red-800" : s.kind === "neutral" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-600"}`}>H{s.house} · L{s.level}</span>)}
-                          {e.signified.length === 0 && <span className="text-ink/50">The sub lord signifies no house.</span>}
+                      <div className="border-t border-ink/10 px-3 py-3 text-sm space-y-3">
+                        {/* Sub lord detail (verdict basis) */}
+                        <div>
+                          <p className="text-xs font-bold uppercase text-ink/60 mb-1">Sub lord (<P n={e.subLord} />) signified houses</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {e.signified.map((s) => <span key={s.house} title={`signified at level ${s.level}`} className={`rounded-md px-2 py-1 text-xs font-bold ${s.kind === "positive" ? "bg-green-100 text-green-800" : s.kind === "negative" ? "bg-red-100 text-red-800" : s.kind === "neutral" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-600"}`}>H{s.house} · L{s.level}</span>)}
+                            {e.signified.length === 0 && <span className="text-ink/50">The sub lord signifies no house.</span>}
+                          </div>
+                          <p className="mt-1 text-xs text-ink/70">Positive hits: <b>{e.positiveHits.join(", ") || "none"}</b> · Negative hits: <b>{e.negativeHits.join(", ") || "none"}</b> · Neutral: <b>{e.neutralHits.join(", ") || "none"}</b> · Net score <b>{e.score}</b></p>
                         </div>
-                        <p className="mt-2">Positive hits: <b>{e.positiveHits.join(", ") || "none"}</b> · Negative hits: <b>{e.negativeHits.join(", ") || "none"}</b> · Neutral: <b>{e.neutralHits.join(", ") || "none"}</b> · Net score <b>{e.score}</b></p>
-                        {e.notes && <p className="mt-1 text-xs text-ink/60">{e.notes}</p>}
+                        {/* All planets breakdown */}
+                        <div>
+                          <p className="text-xs font-bold uppercase text-ink/60 mb-2">All planets — signification breakdown</p>
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[520px] border-collapse text-xs">
+                              <thead>
+                                <tr>
+                                  <th className={th}>Planet</th>
+                                  <th className={th}>Positive hits</th>
+                                  <th className={th}>Negative hits</th>
+                                  <th className={th}>Neutral</th>
+                                  <th className={th}>Score</th>
+                                  <th className={th}>Signified houses</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {e.allPlanets.map((row: PlanetEventRow) => (
+                                  <tr key={row.planet} className={row.planet === e.subLord ? "bg-champagne font-semibold" : ""}>
+                                    <td className={td}><P n={row.planet} />{row.planet === e.subLord ? <span className="ml-1 text-[10px] text-ink/50">(sub lord)</span> : null}</td>
+                                    <td className={td}><span className="text-green-700 font-bold">{row.positiveHits.join(", ") || "—"}</span></td>
+                                    <td className={td}><span className="text-red-700 font-bold">{row.negativeHits.join(", ") || "—"}</span></td>
+                                    <td className={td}>{row.neutralHits.join(", ") || "—"}</td>
+                                    <td className={td}><span className={row.score > 0 ? "text-green-700 font-bold" : row.score < 0 ? "text-red-700 font-bold" : "text-ink/50"}>{row.score > 0 ? `+${row.score}` : row.score}</span></td>
+                                    <td className={td}>
+                                      <div className="flex flex-wrap gap-1">
+                                        {row.signified.map((s) => (
+                                          <span key={s.house} title={`level ${s.level}`} className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${s.kind === "positive" ? "bg-green-100 text-green-800" : s.kind === "negative" ? "bg-red-100 text-red-800" : s.kind === "neutral" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-600"}`}>H{s.house}·L{s.level}</span>
+                                        ))}
+                                        {row.signified.length === 0 && <span className="text-ink/40">—</span>}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        {e.notes && <p className="text-xs text-ink/60">{e.notes}</p>}
                       </div>
                     )}
                   </li>
