@@ -116,12 +116,22 @@ export function rulingPlanets(at: Date, lat: number, lon: number, tz: number, ra
 
 /* ---------------- event prediction ---------------- */
 
+export interface SignifiedHouse { house: number; level: number; kind: "positive" | "negative" | "neutral" | "other" }
+export interface PlanetEventRow {
+  planet: PlanetName;
+  signified: SignifiedHouse[];
+  positiveHits: number[]; negativeHits: number[]; neutralHits: number[];
+  score: number;
+}
 export interface EventResult {
   id: string; name: string; primaryHouse: number; subLord: PlanetName; notes: string;
-  signified: { house: number; level: number; kind: "positive" | "negative" | "neutral" | "other" }[];
+  /** Sub lord's signified houses (used for verdict) */
+  signified: SignifiedHouse[];
   positiveHits: number[]; negativeHits: number[]; neutralHits: number[];
   score: number;
   verdict: "Favourable" | "Unfavourable" | "Mixed" | "Inconclusive";
+  /** All planets' signification rows for detailed analysis */
+  allPlanets: PlanetEventRow[];
 }
 
 /**
@@ -129,22 +139,32 @@ export interface EventResult {
  * event's positive houses. Each hit is weighted by how strongly the sub lord
  * signifies it (level 1–4, weights editable in admin). net score > 0 favourable,
  * < 0 unfavourable, 0 with hits mixed, no hits inconclusive.
+ * Also returns per-planet breakdown rows for all planets.
  */
 export function evaluateEvents(chart: KpChart, events: KpEventRule[], weights: [number, number, number, number] = [4, 3, 2, 1]): EventResult[] {
   const sig = planetSignifications(chart);
+
+  const planetRow = (ps: PlanetSignification, e: KpEventRule): PlanetEventRow => {
+    const signified: SignifiedHouse[] = ps.all.map((house) => ({
+      house, level: ps.best[house],
+      kind: (e.positive.includes(house) ? "positive" : e.negative.includes(house) ? "negative" : e.neutral.includes(house) ? "neutral" : "other") as SignifiedHouse["kind"],
+    }));
+    const pos = signified.filter((s) => s.kind === "positive");
+    const neg = signified.filter((s) => s.kind === "negative");
+    const neu = signified.filter((s) => s.kind === "neutral");
+    const score = pos.reduce((a, s) => a + weights[s.level - 1], 0) - neg.reduce((a, s) => a + weights[s.level - 1], 0);
+    return { planet: ps.planet, signified, positiveHits: pos.map((s) => s.house), negativeHits: neg.map((s) => s.house), neutralHits: neu.map((s) => s.house), score };
+  };
+
   return events.filter((e) => e.enabled).map((e) => {
     const sub = chart.cusps[e.primaryHouse - 1].lords.sub;
     const ps = sig.find((s) => s.planet === sub)!;
-    const signified = ps.all.map((house) => ({
-      house, level: ps.best[house],
-      kind: (e.positive.includes(house) ? "positive" : e.negative.includes(house) ? "negative" : e.neutral.includes(house) ? "neutral" : "other") as "positive" | "negative" | "neutral" | "other",
-    }));
-    const pos = signified.filter((s) => s.kind === "positive"), neg = signified.filter((s) => s.kind === "negative"), neu = signified.filter((s) => s.kind === "neutral");
-    const score = pos.reduce((a, s) => a + weights[s.level - 1], 0) - neg.reduce((a, s) => a + weights[s.level - 1], 0);
-    const verdict = score > 0 ? "Favourable" : score < 0 ? "Unfavourable" : pos.length + neg.length > 0 ? "Mixed" : "Inconclusive";
+    const { signified, positiveHits, negativeHits, neutralHits, score } = planetRow(ps, e);
+    const verdict = score > 0 ? "Favourable" : score < 0 ? "Unfavourable" : positiveHits.length + negativeHits.length > 0 ? "Mixed" : "Inconclusive";
+    const allPlanets = sig.map((s) => planetRow(s, e));
     return {
       id: e.id, name: e.name, primaryHouse: e.primaryHouse, subLord: sub, notes: e.notes, signified,
-      positiveHits: pos.map((s) => s.house), negativeHits: neg.map((s) => s.house), neutralHits: neu.map((s) => s.house), score, verdict,
+      positiveHits, negativeHits, neutralHits, score, verdict, allPlanets,
     };
   });
 }
