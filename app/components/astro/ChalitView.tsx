@@ -34,7 +34,7 @@ export function ChalitView() {
       }));
     return {
       lagna: mk((p) => p.lagnaHouse, (h) => SIGN_NUM(r.ascRashi, h), true),
-      chalit: mk((p) => p.chalitHouse, (h) => r.houses[h - 1].signIdx + 1, true),
+      chalit: mk((p) => p.chalitHouse, (h) => h, true),
     };
   }, [r]);
   const picked = r?.planets.find((p) => p.name === sel) ?? null;
